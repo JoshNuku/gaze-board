@@ -53,9 +53,17 @@ export async function startRecording() {
   };
 }
 
-/** English voices, with West African and British accents first. */
+const FEMALE = /female|samantha|karen|moira|tessa|serena|kate|stephanie|martha|fiona|victoria|allison|\bava\b|susan|zoe|nicky|catherine|veena|zira|hazel|aria|jenny|sonia|libby|maisie|ezinne|asilia|imani|leah|natasha|clara|emily|michelle|emma|molly|\bana\b|abena/i;
+const NATURAL = /natural|neural|enhanced|premium|online|google/i;
+
+/**
+ * English voices, best first: natural-sounding before robotic, women's voices before men's,
+ * then West African and British accents.
+ */
 export function englishVoices() {
-  const rank = (v: SpeechSynthesisVoice) =>
+  const accent = (v: SpeechSynthesisVoice) =>
     /en-GH/i.test(v.lang) ? 0 : /en-NG/i.test(v.lang) ? 1 : /en-GB/i.test(v.lang) ? 2 : /en-(KE|ZA|TZ)/i.test(v.lang) ? 3 : 4;
-  return speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith("en")).sort((a, b) => rank(a) - rank(b));
+  const score = (v: SpeechSynthesisVoice) =>
+    (NATURAL.test(v.name) ? 0 : 100) + (FEMALE.test(v.name) ? 0 : 10) + accent(v);
+  return speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith("en")).sort((a, b) => score(a) - score(b));
 }
