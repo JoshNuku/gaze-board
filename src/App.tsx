@@ -239,7 +239,7 @@ export default function App() {
             chosen={chosenBox} editing={editMode} steered={scanner.view.steered}
             onBox={(i) => editMode ? setEditing(i) : (scanner.restart(2500), selectBox(i))} />
           {noFace && !editMode && (
-            <div role="status" className="pointer-events-none absolute inset-x-0 top-1/2 mx-auto flex w-fit -translate-y-1/2 items-center gap-3 rounded-full bg-no px-6 py-4 text-lg font-bold text-surface shadow-xl md:text-2xl">
+            <div role="status" className="pointer-events-none absolute inset-x-0 top-1/2 z-30 mx-auto flex w-fit -translate-y-1/2 items-center gap-3 rounded-full bg-no px-6 py-4 text-lg font-bold text-surface shadow-xl md:text-2xl">
               <Icon name="camera" /> Can't see the face
             </div>
           )}
