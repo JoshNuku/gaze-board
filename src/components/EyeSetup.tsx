@@ -18,9 +18,9 @@ export function EyeSetup({ tracker, settings, current, onSaved, onClose }: {
 
   return (
     <div className="fixed inset-0 z-30 flex flex-col bg-canvas">
-      <header className="flex h-16 shrink-0 items-center gap-4 px-4 md:h-[76px] md:px-6">
+      <header className="flex h-16 shrink-0 items-center gap-3 px-3 md:h-[76px] md:gap-4 md:px-6">
         <Steps steps={["Check the camera", "Follow the light", "Practise"]} idx={phase === "failed" ? 1 : ["position", "follow", "practice"].indexOf(phase)} />
-        <button onClick={onClose} className="ml-auto h-11 rounded-full bg-surface px-5 font-bold">
+        <button onClick={onClose} className="ml-auto h-11 shrink-0 rounded-full bg-surface px-4 font-bold md:px-5">
           {current ? "Cancel" : "Close"}
         </button>
       </header>
@@ -49,14 +49,14 @@ export function EyeSetup({ tracker, settings, current, onSaved, onClose }: {
 
 export function Steps({ steps, idx }: { steps: string[]; idx: number }) {
   return (
-    <ol className="flex items-center gap-2 md:gap-3" aria-label="Setup steps">
+    <ol className="flex min-w-0 items-center gap-1.5 md:gap-3" aria-label="Setup steps">
       {steps.map((label, i) => (
-        <li key={label} className={`flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-[15px] font-semibold ${i === idx ? "bg-surface text-ink" : "text-ink-2"}`}
+        <li key={label} className={`flex min-w-0 items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3 text-sm font-semibold md:pr-3.5 md:text-[15px] ${i === idx ? "bg-surface text-ink" : "text-ink-2"}`}
           aria-current={i === idx ? "step" : undefined}>
-          <span className={`grid size-7 place-items-center rounded-full text-sm ${i < idx ? "bg-yes text-surface" : i === idx ? "bg-accent text-on-accent" : "bg-line text-ink-2"}`}>
+          <span className={`grid size-7 shrink-0 place-items-center rounded-full text-sm ${i < idx ? "bg-yes text-surface" : i === idx ? "bg-accent text-on-accent" : "bg-line text-ink-2"}`}>
             {i < idx ? <Icon name="check" className="size-4" strokeWidth={3} /> : i + 1}
           </span>
-          <span className={`whitespace-nowrap ${i === idx ? "" : "max-md:hidden"}`}>{label}</span>
+          <span className={`truncate whitespace-nowrap ${i === idx ? "" : "max-md:hidden"}`}>{label}</span>
         </li>
       ))}
     </ol>
@@ -103,20 +103,21 @@ export function Position({ tracker, say, onNext }: { tracker: Tracker; say: (t: 
   const ready = allOk && performance.now() - goodSince.current > 800;
 
   return (
-    <div className="grid flex-1 items-center gap-8 overflow-auto px-6 pb-8 lg:grid-cols-2 lg:gap-14 lg:px-16">
-      <div className="relative mx-auto aspect-[4/3] w-full max-w-[560px] overflow-hidden rounded-[32px] bg-surface-2">
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]">
+    <div className="grid min-h-full items-center gap-5 px-4 pb-8 pt-1 md:gap-8 md:px-6 lg:grid-cols-2 lg:gap-14 lg:px-16">
+      <div className="relative mx-auto aspect-[4/3] w-full max-w-[560px] shrink-0 overflow-hidden rounded-[24px] bg-surface-2 max-lg:max-w-[min(560px,48dvh*4/3)] md:rounded-[32px]">
         <video ref={video} playsInline muted className="size-full -scale-x-100 object-cover" />
         {/* face guide */}
         <div className={`absolute left-1/2 top-1/2 h-[68%] w-[42%] -translate-x-1/2 -translate-y-1/2 rounded-[50%] border-4 border-dashed transition-colors ${allOk ? "border-yes" : "border-white/80"}`} />
       </div>
-      <div className="mx-auto flex w-full max-w-[30rem] flex-col gap-6">
+      <div className="mx-auto flex w-full max-w-[30rem] flex-col gap-5 md:gap-6">
         <div>
-          <h2 className="text-[clamp(32px,4vw,52px)] font-extrabold leading-none tracking-[-0.035em]">Check the camera</h2>
-          <p className="mt-3 text-xl text-ink-2">Put the face inside the oval. Wait until every line turns green.</p>
+          <h2 className="text-[clamp(28px,4vw,52px)] font-extrabold leading-none tracking-[-0.035em]">Check the camera</h2>
+          <p className="mt-2 text-lg text-ink-2 md:mt-3 md:text-xl">Put the face inside the oval. Wait until every line turns green.</p>
         </div>
         <ul className="flex flex-col gap-2.5">
           {checks.map((c, i) => (
-            <li key={i} className={`flex items-center gap-3.5 rounded-2xl px-4 py-3.5 text-lg font-semibold transition-colors ${c.ok ? "bg-yes-soft" : "bg-surface"}`}>
+            <li key={i} className={`flex items-center gap-3.5 rounded-2xl px-4 py-3 text-lg font-semibold md:py-3.5 transition-colors ${c.ok ? "bg-yes-soft" : "bg-surface"}`}>
               <span className={`grid size-8 shrink-0 place-items-center rounded-full ${c.ok ? "bg-yes text-surface" : "bg-line text-ink-2"}`}>
                 <Icon name={c.ok ? "check" : "x"} className="size-4" strokeWidth={3} />
               </span>
@@ -132,6 +133,7 @@ export function Position({ tracker, say, onNext }: { tracker: Tracker; say: (t: 
           {!ready && <button onClick={onNext} className="font-semibold text-ink-2 underline underline-offset-4">Continue anyway</button>}
         </div>
       </div>
+    </div>
     </div>
   );
 }

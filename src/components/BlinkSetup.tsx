@@ -24,9 +24,9 @@ export function BlinkSetup({ tracker, settings, items, hasCalib, onSaved, onClos
 
   return (
     <div className="fixed inset-0 z-30 flex flex-col bg-canvas">
-      <header className="flex h-16 shrink-0 items-center gap-4 px-4 md:h-[76px] md:px-6">
+      <header className="flex h-16 shrink-0 items-center gap-3 px-3 md:h-[76px] md:gap-4 md:px-6">
         <Steps steps={["Check the camera", "Look and close", "Practise"]} idx={phase === "failed" ? 1 : ["position", "teach", "practice"].indexOf(phase)} />
-        <button onClick={onClose} className="ml-auto h-11 rounded-full bg-surface px-5 font-bold">{hasCalib ? "Cancel" : "Close"}</button>
+        <button onClick={onClose} className="ml-auto h-11 shrink-0 rounded-full bg-surface px-4 font-bold md:px-5">{hasCalib ? "Cancel" : "Close"}</button>
       </header>
       {phase === "position" && <Position tracker={tracker} say={say} onNext={() => setPhase("teach")} />}
       {phase === "teach" && (
