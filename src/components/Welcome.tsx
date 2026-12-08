@@ -103,7 +103,7 @@ const ERRORS: Record<CameraError["kind"], [string, string]> = {
     "Select the camera icon in the address bar and choose Allow. On Windows, also check Settings › Privacy & security › Camera, and turn on access for your browser."],
   missing: ["No camera found", "Connect a webcam, then try again."],
   busy: ["The camera is in use", "Another app, such as Teams, Zoom or the Camera app, is using it. Close that app, then try again."],
-  model: ["The eye tracker didn't load", "Reload the page and try again. If it keeps failing, run “npm install” again to restore the tracker files."],
+  model: ["The eye tracker didn’t load", "Reload the page and try again. On a phone, close other apps first and check the internet connection."],
   unknown: ["The camera didn't start", "Reload the page and try again."],
 };
 

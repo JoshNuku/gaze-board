@@ -77,11 +77,18 @@ export class Tracker {
         outputFaceBlendshapes: true,
         outputFacialTransformationMatrixes: true,
       });
-      try {
-        this.landmarker = await FaceLandmarker.createFromOptions(files, opts("GPU"));
-      } catch {
-        this.landmarker = await FaceLandmarker.createFromOptions(files, opts("CPU"));
+      // iPhone/iPad Safari can hang forever creating the GPU version, so start with CPU there.
+      // Every attempt has a time limit: a stuck attempt moves on to the next instead of waiting forever.
+      const order: ("GPU" | "CPU")[] = isAppleMobile() ? ["CPU", "GPU"] : ["GPU", "CPU"];
+      let lastErr: unknown = null;
+      for (const d of order) {
+        onStage?.(d === order[0] ? "Loading eye tracker…" : "Still loading, trying another way…");
+        try {
+          this.landmarker = await withTimeout(FaceLandmarker.createFromOptions(files, opts(d)), 25000);
+          break;
+        } catch (e) { lastErr = e; }
       }
+      if (!this.landmarker) throw lastErr ?? new Error("timeout");
     } catch (e) {
       stream.getTracks().forEach((t) => t.stop());
       throw new CameraError("model", String((e as Error)?.message ?? e));
@@ -218,3 +225,15 @@ export function buildCalibration(s: Record<Target | "closed", Sample[]>) {
 }
 
 export const isCalibration = (c: unknown): c is Calibration => (c as Calibration)?.v === 2;
+
+/** iPhone, iPad (including iPads that report as a Mac), iPod. */
+function isAppleMobile() {
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number) {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`Timed out after ${ms / 1000} s`)), ms);
+    p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+  });
+}
