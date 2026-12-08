@@ -1,0 +1,6 @@
+node_modules
+dist
+public/mediapipe
+*.tsbuildinfo
+.claude
+.vercel

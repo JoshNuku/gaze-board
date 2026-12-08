@@ -1,0 +1,829 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Gaze Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --canvas:#EEF1F6; --surface:#FFFFFF; --surface-2:#F5F7FA; --ink:#141A24; --ink-2:#5A6476; --line:#DCE2EB;
+    --accent:#2563EB; --accent-soft:#DCE7FD; --on-accent:#FFFFFF;
+    --yes:#15803D; --yes-soft:#DDF3E5; --no:#DC2626; --no-soft:#FDE5E5; --alert:#C2620A; --alert-soft:#FCEBD6;
+    --scrim:rgba(20,26,36,.38); --lift:0 18px 40px -18px;
+    --r-tile:30px; --r-sheet:28px; --r-ctl:14px;
+    --font:"Atkinson Hyperlegible Next",system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  :root[data-theme=dark]{
+    --canvas:#0D1117; --surface:#171C25; --surface-2:#1F2531; --ink:#F1F4F9; --ink-2:#9BA5B6; --line:#2B3240;
+    --accent:#6B9BFF; --accent-soft:#1D2B4A; --on-accent:#0D1117;
+    --yes:#4ADE80; --yes-soft:#12301F; --no:#FB7185; --no-soft:#3B1720; --alert:#FBBF24; --alert-soft:#3A2B0E;
+    --scrim:rgba(0,0,0,.6);
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme=light]){
+      --canvas:#0D1117; --surface:#171C25; --surface-2:#1F2531; --ink:#F1F4F9; --ink-2:#9BA5B6; --line:#2B3240;
+      --accent:#6B9BFF; --accent-soft:#1D2B4A; --on-accent:#0D1117;
+      --yes:#4ADE80; --yes-soft:#12301F; --no:#FB7185; --no-soft:#3B1720; --alert:#FBBF24; --alert-soft:#3A2B0E;
+      --scrim:rgba(0,0,0,.6);
+    }
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:var(--canvas);color:var(--ink);font-family:var(--font);font-size:17px;line-height:1.45;
+    overflow:hidden;-webkit-font-smoothing:antialiased}
+  button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+  :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+  svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+  /* ---------- top bar ---------- */
+  .bar{height:76px;display:flex;align-items:center;gap:14px;padding:0 24px}
+  .where{display:flex;align-items:center;gap:10px;min-width:0}
+  .where h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+  .back{display:flex;align-items:center;gap:2px;padding:8px 14px 8px 8px;border-radius:999px;background:var(--surface);
+    color:var(--accent);font-weight:600}
+  .back[hidden]{display:none}
+  .tools{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .pill{display:flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:999px;background:var(--surface);
+    font-size:15px;font-weight:600;color:var(--ink)}
+  .pill:hover{background:var(--surface-2)}
+  .pill.on{background:var(--accent);color:var(--on-accent)}
+  .status{color:var(--ink-2);font-weight:500;cursor:default}
+  .status:hover{background:var(--surface)}
+  .status i{width:9px;height:9px;border-radius:50%;background:var(--ink-2)}
+  .status.ok i{background:var(--yes)} .status.bad i{background:var(--no)}
+  .iconbtn{width:40px;padding:0;justify-content:center}
+
+  /* ---------- board ---------- */
+  #board{position:relative;display:grid;gap:14px;padding:0 24px 24px;height:calc(100vh - 76px);
+    grid-template-columns:1fr 1.05fr 1fr;grid-template-rows:1fr 1.25fr 1fr;
+    grid-template-areas:"up up up" "left center right" "down down down"}
+
+  .tile{--tone:var(--accent);--tone-soft:var(--surface);--p:0;
+    position:relative;display:flex;align-items:center;justify-content:center;gap:clamp(16px,2.4vw,36px);
+    padding:20px 28px;border-radius:var(--r-tile);background:var(--tone-soft);text-align:left;
+    transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,background .3s,color .3s;isolation:isolate}
+  .tile::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--tone);
+    opacity:calc(var(--p) * .12);z-index:-1}
+  .tile[data-dir=up]{grid-area:up}.tile[data-dir=down]{grid-area:down}
+  .tile[data-dir=left]{grid-area:left}.tile[data-dir=right]{grid-area:right}
+  .tile[data-dir=left],.tile[data-dir=right]{flex-direction:column;text-align:center}
+  .tile[data-tone=menu]{--tone:var(--accent);--tone-soft:var(--surface)}
+  .tile[data-tone=say]{--tone:var(--accent);--tone-soft:var(--surface)}
+  .tile[data-tone=yes]{--tone:var(--yes);--tone-soft:var(--yes-soft)}
+  .tile[data-tone=no]{--tone:var(--no);--tone-soft:var(--no-soft)}
+  .tile[data-tone=alert]{--tone:var(--alert);--tone-soft:var(--alert-soft)}
+  .tile.empty{--tone-soft:transparent;outline:2px dashed var(--line);outline-offset:-2px}
+  .tile.empty .ring{visibility:hidden}
+
+  .ring{position:relative;width:clamp(84px,9vw,128px);aspect-ratio:1;flex:none;color:var(--tone)}
+  .ring svg.track{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+  .ring .track circle{fill:none;stroke-width:5}
+  .ring .bg{stroke:var(--tone);opacity:.16}
+  .ring .fg{stroke:var(--tone);stroke-linecap:round;stroke-dasharray:289;stroke-dashoffset:calc(289 - 289 * var(--p))}
+  .ring svg.i{position:absolute;inset:0;margin:auto;width:46%;height:46%;stroke-width:1.9}
+
+  .words{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .label{font-size:clamp(34px,4.4vw,72px);font-weight:700;letter-spacing:-.025em;line-height:1.02}
+  .sub{display:flex;align-items:center;gap:4px;font-size:clamp(15px,1.3vw,19px);color:var(--ink-2);font-weight:500}
+  .tile[data-dir=left] .sub,.tile[data-dir=right] .sub{justify-content:center}
+  .sub:empty{display:none}
+
+  .tile.active{transform:scale(1.012);box-shadow:0 0 0 4px var(--tone),var(--lift) var(--tone)}
+  .tile[data-dir=up].active,.tile[data-dir=down].active{transform:scaleY(1.02)}
+  .tile.chosen{background:var(--tone);color:var(--surface)}
+  .tile.chosen .ring,.tile.chosen .sub{color:var(--surface)}
+  .tile.chosen::before{opacity:0}
+
+  .edit-badge{display:none;position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:50%;
+    background:var(--accent);color:var(--on-accent);align-items:center;justify-content:center}
+  .edit-badge svg.i{width:18px;height:18px}
+  body.editing .tile .edit-badge{display:flex}
+  body.editing .tile{cursor:pointer}
+
+  /* ---------- centre ---------- */
+  #center{grid-area:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+    text-align:center;padding:8px}
+  .cam{position:relative;width:clamp(96px,10vw,140px);aspect-ratio:1;border-radius:50%;padding:4px;
+    background:var(--line);transition:background .3s}
+  .cam.ok{background:var(--yes)} .cam.bad{background:var(--no)}
+  .cam video{width:100%;height:100%;border-radius:50%;object-fit:cover;transform:scaleX(-1);background:var(--surface-2);display:block}
+  .cam[hidden]{display:none}
+  #lastWrap{max-width:30ch}
+  #lastHead{font-size:15px;color:var(--ink-2);margin:0 0 2px}
+  #last{font-size:clamp(22px,2.4vw,38px);font-weight:700;letter-spacing:-.015em;line-height:1.15}
+  #last.fresh{animation:pop .5s cubic-bezier(.2,.8,.2,1)}
+  @keyframes pop{from{transform:scale(.94);opacity:.2}to{transform:none;opacity:1}}
+  #cue{font-size:16px;color:var(--ink-2);min-height:1.45em;font-weight:500}
+  #cue.warn{color:var(--accent);font-weight:600}
+
+  #dot{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:var(--accent);
+    border:3px solid var(--surface);box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none;opacity:.9;
+    left:50%;top:50%;transition:left .09s linear,top .09s linear;display:none;z-index:2}
+
+  /* ---------- overlays ---------- */
+  .overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:24px;
+    background:var(--canvas)}
+  .overlay[hidden]{display:none}
+  .welcome{width:min(560px,100%);display:flex;flex-direction:column;gap:18px}
+  .mark{width:72px;height:72px;border-radius:22px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center}
+  .mark svg.i{width:40px;height:40px;stroke-width:1.8}
+  .welcome h2{font-size:clamp(40px,6vw,60px);line-height:1;letter-spacing:-.035em;margin:8px 0 0;font-weight:800}
+  .welcome .lede{font-size:21px;color:var(--ink-2);margin:0;max-width:34ch}
+  .tips{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:12px}
+  .tips li{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-size:17px}
+  .tips li svg.i{color:var(--accent);margin-top:1px}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+  .btn{height:54px;padding:0 26px;border-radius:999px;font-size:18px;font-weight:700;display:inline-flex;align-items:center;gap:8px}
+  .btn.primary{background:var(--accent);color:var(--on-accent)}
+  .btn.primary:disabled{opacity:.6;cursor:progress}
+  .btn.quiet{background:var(--surface);color:var(--ink)}
+  .err{color:var(--no);margin:0;font-weight:500}
+  .err:empty{display:none}
+
+  #calib{flex-direction:column}
+  #calibText{position:fixed;top:12vh;left:0;right:0;text-align:center;font-size:clamp(26px,3.2vw,42px);font-weight:700;letter-spacing:-.02em;padding:0 24px}
+  #calibNote{position:fixed;top:calc(12vh + 64px);left:0;right:0;text-align:center;color:var(--ink-2);font-size:18px;padding:0 24px;max-width:720px;margin:0 auto}
+  #calibDot{position:fixed;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;
+    transition:left .5s cubic-bezier(.2,.8,.2,1),top .5s cubic-bezier(.2,.8,.2,1)}
+  #calibDot::before{content:"";position:absolute;inset:0;border-radius:50%;background:var(--accent);opacity:.18;animation:breathe 1.6s ease-in-out infinite}
+  #calibDot::after{content:"";position:absolute;inset:18px;border-radius:50%;background:var(--accent)}
+  @keyframes breathe{50%{transform:scale(1.45);opacity:.08}}
+  #calibProg{position:fixed;bottom:9vh;left:50%;transform:translateX(-50%);display:flex;gap:8px}
+  #calibProg i{width:28px;height:6px;border-radius:3px;background:var(--line)}
+  #calibProg i.done{background:var(--accent)}
+  #calibProg i.now{background:linear-gradient(90deg,var(--accent) var(--f,0%),var(--line) var(--f,0%))}
+  #calibEnd{display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center;max-width:560px}
+  #calibEnd[hidden]{display:none}
+  #calibEnd h2{margin:0;font-size:44px;letter-spacing:-.03em;line-height:1.05}
+  #calibEnd p{margin:0;color:var(--ink-2);font-size:19px}
+  #calibCancel{position:fixed;top:20px;right:24px}
+
+  /* ---------- sheets ---------- */
+  dialog{border:0;padding:0;border-radius:var(--r-sheet);background:var(--canvas);color:var(--ink);
+    width:min(560px,94vw);max-height:90vh;box-shadow:0 30px 80px -20px rgba(0,0,0,.45)}
+  dialog::backdrop{background:var(--scrim);backdrop-filter:blur(6px)}
+  dialog[open]{animation:rise .32s cubic-bezier(.2,.8,.2,1)}
+  @keyframes rise{from{transform:translateY(24px);opacity:0}}
+  .sheet-head{display:flex;align-items:center;justify-content:space-between;padding:20px 22px 8px}
+  .sheet-head h3{margin:0;font-size:24px;letter-spacing:-.02em}
+  .link{color:var(--accent);font-weight:700;font-size:17px;padding:6px 4px}
+  .sheet-body{padding:8px 22px 24px;overflow:auto;max-height:calc(90vh - 70px)}
+  .group-title{font-size:14px;color:var(--ink-2);margin:18px 6px 8px;font-weight:600}
+  .group{background:var(--surface);border-radius:18px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:14px;padding:14px 16px;min-height:56px}
+  .row + .row{border-top:1px solid var(--line)}
+  .row .k{flex:1}
+  .row .k small{display:block;color:var(--ink-2);font-size:14px;line-height:1.35;margin-top:2px}
+  .row output{color:var(--ink-2);font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
+  .row.slider{flex-wrap:wrap}
+  .row.slider input{flex-basis:100%}
+  input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+  .seg{display:flex;background:var(--surface-2);border-radius:12px;padding:3px;gap:2px}
+  .seg button{padding:7px 14px;border-radius:9px;font-size:15px;font-weight:600;color:var(--ink-2)}
+  .seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  .switch{appearance:none;width:51px;height:31px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;transition:background .2s;flex:none;margin:0}
+  .switch::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .2s}
+  .switch:checked{background:var(--yes)}
+  .switch:checked::after{transform:translateX(20px)}
+  .rowbtn{width:100%;text-align:left;color:var(--accent);font-weight:600}
+  .rowbtn.danger{color:var(--no)}
+
+  .field{display:block;padding:12px 16px}
+  .field + .field{border-top:1px solid var(--line)}
+  .field span{display:block;font-size:14px;color:var(--ink-2);margin-bottom:4px;font-weight:600}
+  .field input,.field textarea{width:100%;border:0;background:transparent;color:var(--ink);font:inherit;font-size:19px;padding:2px 0;resize:none;outline:none}
+  .icons{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:12px}
+  .icons button{aspect-ratio:1;border-radius:12px;display:grid;place-items:center;color:var(--ink-2)}
+  .icons button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
+  .tones{display:flex;gap:12px;padding:14px 16px}
+  .tones button{width:40px;height:40px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 3px var(--surface)}
+  .tones button[aria-pressed=true]{outline:3px solid var(--c);outline-offset:1px}
+  .note{color:var(--ink-2);font-size:15px;padding:14px 16px;margin:0}
+  .preview{display:flex;justify-content:center;padding:6px 0 4px}
+
+  @media (max-width:760px){
+    .bar{padding:0 14px;height:64px} .where h1{font-size:22px}
+    .pill .txt{display:none} .pill{padding:0 12px}
+    #board{padding:0 12px 12px;gap:10px;height:calc(100vh - 64px)}
+    .tile{padding:14px;gap:12px}
+    .tile[data-dir=up],.tile[data-dir=down]{flex-direction:row}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none!important;transition:none!important}
+  }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="where">
+    <button class="back" id="backBtn" hidden aria-label="Back to Home">
+      <svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Home
+    </button>
+    <h1 id="crumb">Home</h1>
+  </div>
+  <div class="tools">
+    <span class="pill status" id="status" role="status"><i></i><span id="statusText">Not started</span></span>
+    <button class="pill" id="editBtn"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span class="txt">Edit</span></button>
+    <button class="pill" id="calBtn"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg><span class="txt">Calibrate</span></button>
+    <button class="pill iconbtn" id="setBtn" aria-label="Settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+  </div>
+</header>
+
+<main id="board">
+  <button class="tile" data-dir="up"></button>
+  <button class="tile" data-dir="left"></button>
+  <section id="center" aria-live="polite">
+    <div class="cam" id="camWrap"><video id="cam" playsinline muted></video></div>
+    <div id="lastWrap"><p id="lastHead">Nothing said yet</p><div id="last"></div></div>
+    <div id="cue"></div>
+  </section>
+  <button class="tile" data-dir="right"></button>
+  <button class="tile" data-dir="down"></button>
+  <div id="dot" aria-hidden="true"></div>
+</main>
+
+<!-- Welcome -->
+<div class="overlay" id="start">
+  <div class="welcome">
+    <div class="mark"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div>
+    <h2>Speak by looking.</h2>
+    <p class="lede">Look at a tile and hold your gaze. Gaze Board says the phrase out loud.</p>
+    <ul class="tips">
+      <li><svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10l5-3v10l-5-3"/></svg>Put the camera at eye level, about an arm's length away.</li>
+      <li><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Light the face from the front. Avoid a bright window behind.</li>
+      <li><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Video stays on this computer.</li>
+    </ul>
+    <div class="actions">
+      <button class="btn primary" id="startBtn">Start camera</button>
+      <button class="btn quiet" id="demoBtn">Try with arrow keys</button>
+    </div>
+    <p class="err" id="startErr"></p>
+  </div>
+</div>
+
+<!-- Calibration -->
+<div class="overlay" id="calib" hidden>
+  <div id="calibText"></div>
+  <p id="calibNote"></p>
+  <div id="calibDot"></div>
+  <div id="calibProg"></div>
+  <div id="calibEnd" hidden>
+    <div class="mark" id="calibMark"></div>
+    <h2 id="calibEndTitle"></h2>
+    <p id="calibEndText"></p>
+    <div class="actions">
+      <button class="btn primary" id="calibOk">Start using the board</button>
+      <button class="btn quiet" id="calibAgain">Calibrate again</button>
+    </div>
+  </div>
+  <button class="btn quiet" id="calibCancel">Cancel</button>
+</div>
+
+<!-- Settings sheet -->
+<dialog id="settings" aria-labelledby="setTitle">
+  <div class="sheet-head"><h3 id="setTitle" tabindex="-1" autofocus>Settings</h3><button class="link" data-close>Done</button></div>
+  <div class="sheet-body">
+    <div class="group-title">Choosing a tile</div>
+    <div class="group">
+      <div class="row"><div class="k">Choose by<small id="modeHelp"></small></div>
+        <div class="seg" id="s_mode"><button data-v="dwell">Looking</button><button data-v="blink">Blinking</button></div></div>
+      <div class="row slider"><div class="k">Look time</div><output id="o_dwell"></output><input type="range" id="s_dwell" min="600" max="4000" step="100" aria-label="Look time"></div>
+      <div class="row slider"><div class="k">Sensitivity<small>Higher picks tiles with smaller movements. Lower it if tiles get picked by accident.</small></div><output id="o_sens"></output><input type="range" id="s_sens" min="0" max="100" step="5" aria-label="Sensitivity"></div>
+      <div class="row slider"><div class="k">Close eyes to go back</div><output id="o_back"></output><input type="range" id="s_back" min="600" max="3000" step="100" aria-label="Eyes closed time to go back"></div>
+    </div>
+    <div class="group-title">Voice and display</div>
+    <div class="group">
+      <div class="row slider"><div class="k">Speaking speed</div><output id="o_rate"></output><input type="range" id="s_rate" min="0.5" max="1.5" step="0.05" aria-label="Speaking speed"></div>
+      <div class="row"><button class="rowbtn" id="testVoice">Play a test phrase</button></div>
+      <div class="row"><div class="k">Appearance</div>
+        <div class="seg" id="s_theme"><button data-v="auto">Auto</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div></div>
+      <div class="row"><label class="k" for="s_cam">Show camera</label><input type="checkbox" class="switch" id="s_cam"></div>
+    </div>
+    <div class="group-title">Phrases</div>
+    <div class="group">
+      <div class="row"><button class="rowbtn danger" id="resetPhrases">Reset all phrases</button></div>
+    </div>
+  </div>
+</dialog>
+
+<!-- Tile editor sheet -->
+<dialog id="editor" aria-labelledby="edTitle">
+  <div class="sheet-head"><button class="link" id="edCancel">Cancel</button><h3 id="edTitle">Edit tile</h3><button class="link" id="edSave">Save</button></div>
+  <div class="sheet-body">
+    <div class="group">
+      <label class="field"><span>Text on tile</span><input id="edLabel" maxlength="32"></label>
+      <label class="field" id="edSayWrap"><span>What it says out loud</span><textarea id="edSay" rows="2"></textarea></label>
+    </div>
+    <p class="note" id="edMenuNote" hidden></p>
+    <div id="edStyle">
+      <div class="group-title">Icon</div>
+      <div class="group"><div class="icons" id="edIcons"></div></div>
+      <div class="group-title">Colour</div>
+      <div class="group"><div class="tones" id="edTones"></div>
+        <p class="note" style="padding-top:0">The last colour is for urgent phrases. It plays a chime before speaking.</p></div>
+      <div class="group-title"></div>
+      <div class="group"><div class="row"><button class="rowbtn danger" id="edClear">Remove this tile</button></div></div>
+    </div>
+  </div>
+</dialog>
+
+<script type="module">
+const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const MODEL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+
+const $ = s => document.querySelector(s);
+const DIRS = ["up", "left", "right", "down"];
+const KEY = { boards: "gb2.boards", settings: "gb.settings", calib: "gb.calib" };
+
+const ICONS = {
+  chat:   '<path d="M4 5h16v11H10l-6 4z"/>',
+  check:  '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  x:      '<path d="M6 6l12 12M18 6L6 18"/>',
+  hand:   '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4.5a1.5 1.5 0 0 1 3 0V12M14 11.5V6a1.5 1.5 0 0 1 3 0v7c0 4-2.5 7-6.5 7S5 17.5 4.5 15l-1-3a1.5 1.5 0 0 1 2.8-1L8 14"/>',
+  face:   '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5v.5M15 9.5v.5"/>',
+  drop:   '<path d="M12 3.5c3.5 4.2 6 7.4 6 10.5a6 6 0 0 1-12 0c0-3.1 2.5-6.3 6-10.5z"/>',
+  toilet: '<path d="M7 3h7v6H7zM4 9h15c0 4-3 7-7 7h-.5l.8 5H8.5l.6-5.6C6 14.4 4 12 4 9z"/>',
+  turn:   '<path d="M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4"/>',
+  bell:   '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/>',
+  bolt:   '<path d="M13 2L5 13.5h6L10 22l8-11.5h-6z"/>',
+  moon:   '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  snow:   '<path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/>',
+  sun:    '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  heart:  '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
+  people: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14c2.8.2 4.5 2.6 4.5 5.5"/>',
+  food:   '<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 21V3c-2.2 1.2-3 3.6-3 7v3h3"/>',
+  bed:    '<path d="M3 18V6M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="2"/>',
+  tv:     '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  light:  '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+  ear:    '<path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-6 0M10 9a2 2 0 0 1 4 0"/>',
+  question:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"/>',
+  thanks: '<path d="M7 11v9H4v-9zM7 11l4-7c1.4 0 2.3 1.1 2 2.4L12.4 10H18a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 16.8 20H7"/>',
+};
+const icon = (k, cls = "i") => `<svg class="${cls}" viewBox="0 0 24 24">${ICONS[k] || ICONS.chat}</svg>`;
+const CHEV = '<svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M9 5l7 7-7 7"/></svg>';
+
+const DEFAULT_SETTINGS = { mode: "dwell", dwellMs: 1800, sensitivity: 0.55, backMs: 1200, rate: 0.9, showCam: true, theme: "auto" };
+const DEFAULT_BOARDS = {
+  home: { name: "Home",
+    up:    { label: "I need", icon: "hand", go: "needs" },
+    down:  { label: "I feel", icon: "face", go: "feel" },
+    left:  { label: "No",  say: "No.",  icon: "x", tone: "no" },
+    right: { label: "Yes", say: "Yes.", icon: "check", tone: "yes" } },
+  needs: { name: "I need",
+    up:    { label: "Water",      say: "I would like some water, please.", icon: "drop" },
+    left:  { label: "Toilet",     say: "I need to use the toilet.", icon: "toilet" },
+    right: { label: "Move me",    say: "Please help me change position.", icon: "turn" },
+    down:  { label: "Call the nurse", say: "Please call the nurse.", icon: "bell", tone: "alert" } },
+  feel: { name: "I feel",
+    up:    { label: "In pain", say: "I am in pain.", icon: "bolt", tone: "alert" },
+    left:  { label: "Tired", say: "I am tired. I want to rest.", icon: "moon" },
+    right: { label: "Cold",  say: "I feel cold.", icon: "snow" },
+    down:  { label: "Too hot", say: "I feel too hot.", icon: "sun" } },
+};
+
+const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? structuredClone(d); } catch { return structuredClone(d); } };
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+let settings = { ...DEFAULT_SETTINGS, ...load(KEY.settings, {}) };
+let boards = load(KEY.boards, DEFAULT_BOARDS);
+let calib = load(KEY.calib, null);
+let current = "home";
+let editMode = false;
+
+/* ---------- rendering ---------- */
+const tileEl = d => document.querySelector(`.tile[data-dir=${d}]`);
+const RING = '<svg class="track" viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="46"/><circle class="fg" cx="50" cy="50" r="46"/></svg>';
+function render() {
+  const b = boards[current];
+  $("#crumb").textContent = b.name;
+  $("#backBtn").hidden = current === "home";
+  for (const d of DIRS) {
+    const el = tileEl(d), t = b[d];
+    el.dataset.tone = t ? (t.go ? "menu" : (t.tone || "say")) : "";
+    el.classList.toggle("empty", !t);
+    el.setAttribute("aria-label", t ? (t.go ? `${t.label}, more choices` : `${t.label}: says “${t.say || t.label}”`) : `Empty ${d} tile`);
+    el.innerHTML = t
+      ? `<span class="ring">${RING}${icon(t.icon)}</span>
+         <span class="words"><span class="label"></span><span class="sub">${t.go ? "More choices" + CHEV : ""}</span></span>
+         <span class="edit-badge"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></span>`
+      : `<span class="ring">${RING}</span><span class="words"><span class="label"></span></span>
+         <span class="edit-badge"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>`;
+    el.querySelector(".label").textContent = t ? t.label : (editMode ? "Add a phrase" : "");
+  }
+  $("#camWrap").hidden = !settings.showCam || !landmarker;
+}
+function setActive(dir, p) {
+  for (const d of DIRS) {
+    const el = tileEl(d);
+    el.classList.toggle("active", d === dir);
+    el.style.setProperty("--p", d === dir ? p.toFixed(3) : 0);
+  }
+}
+function setCue(text, warn = false) { const c = $("#cue"); if (c.textContent !== text) c.textContent = text; c.classList.toggle("warn", warn); }
+let statusKey = "";
+function setStatus(text, cls = "") {
+  if (statusKey === text + cls) return; statusKey = text + cls;
+  $("#statusText").textContent = text;
+  $("#status").className = "pill status " + cls;
+  $("#camWrap").className = "cam " + cls;
+}
+function applyTheme() {
+  if (settings.theme === "auto") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = settings.theme;
+}
+
+/* ---------- audio ---------- */
+let actx;
+function tones(freqs, gap = 0.22) {
+  try {
+    actx ??= new AudioContext();
+    const t0 = actx.currentTime;
+    freqs.forEach((f, i) => {
+      const o = actx.createOscillator(), g = actx.createGain(), t = t0 + i * gap;
+      o.type = "sine"; o.frequency.value = f; o.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + gap - 0.02);
+      o.start(t); o.stop(t + gap);
+    });
+  } catch {}
+}
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate = settings.rate;
+  speechSynthesis.speak(u);
+}
+
+/* ---------- actions ---------- */
+let homeTimer;
+function select(dir) {
+  const t = boards[current][dir];
+  if (!t) return;
+  armed = false;
+  clearTimeout(homeTimer);
+  const el = tileEl(dir);
+  el.classList.add("chosen"); setTimeout(() => el.classList.remove("chosen"), 450);
+  if (t.go) { tones([660, 880], 0.1); setTimeout(() => { current = t.go; render(); }, 180); return; }
+  const text = t.say || t.label;
+  $("#lastHead").textContent = "Just said";
+  const last = $("#last"); last.textContent = text;
+  last.classList.remove("fresh"); void last.offsetWidth; last.classList.add("fresh");
+  if (t.tone === "alert") { tones([880, 660, 880, 660], 0.22); setTimeout(() => speak(text), 900); }
+  else speak(text);
+  if (current !== "home") homeTimer = setTimeout(() => { current = "home"; render(); }, 3000);
+}
+function goBack() {
+  clearTimeout(homeTimer);
+  if (current === "home") return;
+  current = "home"; tones([880, 520], 0.12); render();
+}
+
+/* ---------- tracking ---------- */
+let landmarker, video = $("#cam"), lastVideoTime = -1;
+let feat = null, blink = 0, lastFaceAt = -1e9, running = false;
+let simDir = null;
+let calibrating = false;
+
+async function startCamera() {
+  const btn = $("#startBtn");
+  btn.disabled = true; $("#startErr").textContent = "";
+  try {
+    btn.textContent = "Loading eye tracker…"; setStatus("Starting");
+    const { FaceLandmarker, FilesetResolver } = await import(`${MP}/vision_bundle.mjs`);
+    const fileset = await FilesetResolver.forVisionTasks(`${MP}/wasm`);
+    const opts = delegate => ({
+      baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: "VIDEO", numFaces: 1,
+      outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true });
+    try { landmarker = await FaceLandmarker.createFromOptions(fileset, opts("GPU")); }
+    catch { landmarker = await FaceLandmarker.createFromOptions(fileset, opts("CPU")); }
+    btn.textContent = "Waiting for camera…";
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" } });
+    video.srcObject = stream; await video.play();
+    $("#start").hidden = true; render();
+    startLoop();
+    if (!calib) calibrate();
+  } catch (e) {
+    console.error(e);
+    const denied = e?.name === "NotAllowedError";
+    $("#startErr").textContent = denied
+      ? "Camera access is blocked. Allow the camera in the browser's address bar, then try again."
+      : "The eye tracker didn't load. Check the internet connection (needed the first time) and try again.";
+    btn.disabled = false; btn.textContent = "Start camera"; setStatus("Not started", "bad");
+  }
+}
+function startLoop() { if (!running) { running = true; requestAnimationFrame(loop); } }
+
+function extract(m, mat) {
+  const ex = ((m.eyeLookInLeft + m.eyeLookOutRight) - (m.eyeLookOutLeft + m.eyeLookInRight)) / 2;
+  const ey = ((m.eyeLookUpLeft + m.eyeLookUpRight) - (m.eyeLookDownLeft + m.eyeLookDownRight)) / 2;
+  let yaw = 0, pitch = 0;
+  if (mat) { const a = mat.data; yaw = Math.asin(Math.max(-1, Math.min(1, -a[2]))); pitch = Math.atan2(a[6], a[10]); }
+  return [ex, ey, yaw, pitch];
+}
+
+function loop() {
+  const now = performance.now();
+  if (landmarker && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+    lastVideoTime = video.currentTime;
+    const r = landmarker.detectForVideo(video, now);
+    const cats = r.faceBlendshapes?.[0]?.categories;
+    if (cats) {
+      const m = {}; for (const c of cats) m[c.categoryName] = c.score;
+      const raw = extract(m, r.facialTransformationMatrixes?.[0]);
+      feat = feat ? raw.map((v, i) => feat[i] * 0.6 + v * 0.4) : raw;
+      blink = (m.eyeBlinkLeft + m.eyeBlinkRight) / 2;
+      lastFaceAt = now;
+    }
+  }
+  if (landmarker) {
+    const seen = now - lastFaceAt < 400;
+    if (!seen) feat = null;
+    setStatus(seen ? "Tracking" : "Can't see a face", seen ? "ok" : "bad");
+  } else setStatus("Keyboard mode");
+  if (!calibrating) step(now);
+  requestAnimationFrame(loop);
+}
+
+function classify(f) {
+  const c = calib.center, scores = {};
+  let best = null, bestS = 0;
+  for (const d of DIRS) {
+    const t = calib[d]; let num = 0, den = 0;
+    for (let i = 0; i < f.length; i++) {
+      const v = (t[i] - c[i]) / calib.scale[i], w = (f[i] - c[i]) / calib.scale[i];
+      num += v * w; den += v * v;
+    }
+    const s = den > 0 ? num / den : 0;
+    scores[d] = s;
+    if (s > bestS) { bestS = s; best = d; }
+  }
+  return { dir: bestS >= settings.sensitivity ? best : null, scores };
+}
+
+function moveDot(scores) {
+  const dot = $("#dot");
+  if (!scores) { dot.style.display = "none"; return; }
+  const clamp = v => Math.max(-1, Math.min(1, v));
+  const x = clamp((scores.right - scores.left) / 2), y = clamp((scores.down - scores.up) / 2);
+  dot.style.display = "block";
+  dot.style.left = (50 + x * 42) + "%";
+  dot.style.top = (50 + y * 40) + "%";
+}
+
+let curDir = null, dirSince = 0, armed = true, centerSince = 0;
+let closedSince = null, backFired = false, pendingDir = null;
+
+function step(now) {
+  if (editMode) { setActive(null, 0); moveDot(null); setCue("Select a tile to change it"); return; }
+
+  let dir = null, haveInput = false;
+  if (simDir) { dir = simDir; haveInput = true; moveDot(null); }
+  else if (feat && calib) {
+    if (blink > calib.closedThr) {
+      if (closedSince === null) {
+        closedSince = now;
+        pendingDir = armed && curDir && now - dirSince >= 400 ? curDir : null;
+      }
+      if (!backFired && now - closedSince >= settings.backMs) { backFired = true; pendingDir = null; goBack(); }
+      setActive(null, 0); setCue("Eyes closed"); return;
+    }
+    if (closedSince !== null) {
+      const held = now - closedSince; closedSince = null;
+      if (!backFired && settings.mode === "blink" && pendingDir && held >= 350) select(pendingDir);
+      backFired = false; pendingDir = null; dirSince = now;
+    }
+    const r = classify(feat);
+    dir = r.dir; haveInput = true; moveDot(r.scores);
+  } else { moveDot(null); }
+
+  if (!haveInput && landmarker) {
+    setActive(null, 0);
+    setCue(calib ? "Move into the camera's view" : "Calibrate to begin", true);
+    return;
+  }
+
+  const d = dir && boards[current][dir] ? dir : null;
+  if (!armed) {
+    if (d === null) { centerSince ||= now; if (now - centerSince > 250) armed = true; }
+    else centerSince = 0;
+  }
+  if (d !== curDir) { curDir = d; dirSince = now; }
+
+  if (!armed) { setActive(null, 0); setCue("Look back to the middle", true); return; }
+  const backHint = current === "home" ? "" : `Close your eyes for ${(settings.backMs / 1000).toFixed(1)} seconds to go back`;
+  if (!d) { setActive(null, 0); setCue(landmarker ? backHint : (backHint || "Hold an arrow key to look at a tile")); return; }
+
+  const held = now - dirSince;
+  if (settings.mode === "dwell") {
+    const p = held / settings.dwellMs;
+    setActive(d, Math.min(1, p)); setCue(backHint);
+    if (p >= 1) select(d);
+  } else {
+    setActive(d, Math.min(1, held / 400));
+    setCue(held >= 400 ? "Close your eyes briefly to choose" : backHint);
+  }
+}
+
+/* ---------- calibration ---------- */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const frame = () => new Promise(r => requestAnimationFrame(r));
+const mean = rows => rows[0].map((_, i) => rows.reduce((s, r) => s + r[i], 0) / rows.length);
+const std = rows => { const m = mean(rows); return m.map((mu, i) => Math.sqrt(rows.reduce((s, r) => s + (r[i] - mu) ** 2, 0) / rows.length)); };
+let calibAbort = false;
+
+function progress(i, f) {
+  [...$("#calibProg").children].forEach((el, j) => {
+    el.className = j < i ? "done" : j === i ? "now" : "";
+    if (j === i) el.style.setProperty("--f", (f * 100) + "%");
+  });
+}
+async function capture(idx, text, x, y, ms = 1500) {
+  const dot = $("#calibDot");
+  dot.style.display = x == null ? "none" : "block";
+  if (x != null) { dot.style.left = x + "%"; dot.style.top = y + "%"; }
+  $("#calibText").textContent = text; $("#calibNote").textContent = "";
+  progress(idx, 0);
+  speak(text);
+  await sleep(x == null ? 2300 : 1300);
+  for (let attempt = 0; attempt < 3 && !calibAbort; attempt++) {
+    const out = [], start = performance.now();
+    while (performance.now() - start < ms && !calibAbort) {
+      await frame();
+      progress(idx, (performance.now() - start) / ms);
+      if (feat && performance.now() - lastFaceAt < 200) out.push({ f: [...feat], blink });
+    }
+    if (out.length >= 5) return out;
+    $("#calibNote").textContent = "Can't see a face. Move into the camera's view, with light on the face.";
+    await sleep(1200);
+  }
+  return null;
+}
+
+async function calibrate() {
+  if (!landmarker) return;
+  calibrating = true; calibAbort = false;
+  const steps = [
+    ["center", "Look at the dot", 50, 55],
+    ["left", "Now look at the dot on the left", 6, 55],
+    ["right", "Now the dot on the right", 94, 55],
+    ["up", "Now the dot at the top", 50, 6],
+    ["down", "Now the dot at the bottom", 50, 94],
+  ];
+  $("#calibProg").innerHTML = "<i></i>".repeat(steps.length + 1);
+  $("#calib").hidden = false; $("#calibEnd").hidden = true;
+  for (const id of ["#calibText", "#calibNote", "#calibProg", "#calibCancel"]) $(id).hidden = false;
+  const res = {}, openBlinks = [];
+  let noise = null;
+  for (const [i, [k, text, x, y]] of steps.entries()) {
+    const s = await capture(i, text, x, y);
+    if (!s) return endCalib(false, calibAbort ? "Your previous calibration is still in use." : "Gaze Board couldn't see a face. Check the camera and light, then try again.");
+    res[k] = mean(s.map(o => o.f));
+    s.forEach(o => openBlinks.push(o.blink));
+    if (k === "center") noise = std(s.map(o => o.f));
+  }
+  const closed = await capture(steps.length, "Close your eyes until you hear the tone", null, null, 1500);
+  if (!closed) return endCalib(false, calibAbort ? "Your previous calibration is still in use." : "Gaze Board couldn't see a face. Check the camera and light, then try again.");
+  tones([988], 0.3);
+
+  const floors = [0.03, 0.03, 0.01, 0.01];
+  const scale = res.center.map((c, i) => Math.max(...DIRS.map(d => Math.abs(res[d][i] - c)), 4 * noise[i], floors[i]));
+  openBlinks.sort((a, b) => a - b);
+  const openHi = openBlinks[Math.floor(openBlinks.length * 0.95)];
+  const closedAvg = closed.reduce((s, o) => s + o.blink, 0) / closed.length;
+  const closedThr = Math.min(0.9, Math.max(0.3, (openHi + closedAvg) / 2));
+
+  const weak = DIRS.filter(d => !res.center.some((c, i) => Math.abs(res[d][i] - c) > Math.max(5 * noise[i], floors[i])));
+  const notes = [];
+  if (weak.length) notes.push(`Looking ${weak.join(" and ")} was hard to tell apart from looking at the middle. Try moving the camera closer.`);
+  if (closedAvg - openHi < 0.12) notes.push("Closed eyes were hard to detect, so use the Home button to go back.");
+
+  calib = { ...res, scale, closedThr };
+  save(KEY.calib, calib);
+  endCalib(true, notes.join(" ") || "Look at a tile and hold your gaze to choose it.", notes.length > 0);
+}
+function endCalib(ok, msg, partial = false) {
+  for (const id of ["#calibText", "#calibNote", "#calibProg", "#calibCancel"]) $(id).hidden = true;
+  $("#calibDot").style.display = "none";
+  $("#calibMark").innerHTML = icon(ok ? "check" : "x");
+  $("#calibMark").style.background = ok && !partial ? "var(--yes)" : ok ? "var(--alert)" : "var(--no)";
+  $("#calibEndTitle").textContent = ok ? (partial ? "Ready, with a few gaps" : "You're ready") : "Calibration stopped";
+  $("#calibEndText").textContent = msg;
+  $("#calibOk").hidden = !ok && !calib;
+  $("#calibEnd").hidden = false;
+  speak(ok ? "Calibration done." : "Calibration stopped.");
+}
+function closeCalib() { $("#calib").hidden = true; calibrating = false; armed = false; }
+$("#calibOk").onclick = closeCalib;
+$("#calibAgain").onclick = () => calibrate();
+$("#calibCancel").onclick = () => { calibAbort = true; };
+
+/* ---------- editing ---------- */
+const TONES = [["say", "var(--accent)", "Blue"], ["yes", "var(--yes)", "Green"], ["no", "var(--no)", "Red"], ["alert", "var(--alert)", "Urgent"]];
+let editing = null, edIcon = "chat", edTone = "say";
+function pressGroup(container, attr, value) {
+  for (const b of container.children) b.setAttribute("aria-pressed", b.dataset[attr] === value);
+}
+function openEditor(dir) {
+  editing = dir;
+  const t = boards[current][dir] || {};
+  const isMenu = !!t.go;
+  $("#edTitle").textContent = t.label ? "Edit tile" : "New tile";
+  $("#edLabel").value = t.label || "";
+  $("#edSay").value = t.say || "";
+  $("#edSayWrap").hidden = isMenu;
+  $("#edMenuNote").hidden = !isMenu;
+  $("#edMenuNote").textContent = isMenu ? `This tile opens the “${boards[t.go].name}” choices. Open it to edit those phrases.` : "";
+  $("#edClear").closest(".group").hidden = isMenu || !t.label;
+  $("#edTones").parentElement.hidden = isMenu;
+  $("#edTones").parentElement.previousElementSibling.hidden = isMenu;
+  edIcon = t.icon || "chat"; edTone = t.tone || "say";
+  pressGroup($("#edIcons"), "icon", edIcon);
+  pressGroup($("#edTones"), "tone", edTone);
+  $("#editor").showModal();
+  $("#edLabel").focus();
+}
+$("#edIcons").innerHTML = Object.keys(ICONS).map(k => `<button data-icon="${k}" aria-label="${k} icon">${icon(k)}</button>`).join("");
+$("#edIcons").onclick = e => { const b = e.target.closest("button"); if (b) { edIcon = b.dataset.icon; pressGroup($("#edIcons"), "icon", edIcon); } };
+$("#edTones").innerHTML = TONES.map(([k, c, n]) => `<button data-tone="${k}" style="--c:${c}" aria-label="${n}"></button>`).join("");
+$("#edTones").onclick = e => { const b = e.target.closest("button"); if (b) { edTone = b.dataset.tone; pressGroup($("#edTones"), "tone", edTone); } };
+$("#edSave").onclick = () => {
+  const old = boards[current][editing] || {};
+  const label = $("#edLabel").value.trim();
+  if (!label) { $("#edLabel").focus(); return; }
+  boards[current][editing] = old.go ? { ...old, label, icon: edIcon }
+    : { label, say: $("#edSay").value.trim() || label, icon: edIcon, tone: edTone };
+  save(KEY.boards, boards); $("#editor").close(); render();
+};
+$("#edClear").onclick = () => { delete boards[current][editing]; save(KEY.boards, boards); $("#editor").close(); render(); };
+$("#edCancel").onclick = () => $("#editor").close();
+
+for (const d of DIRS) tileEl(d).addEventListener("click", () => editMode ? openEditor(d) : select(d));
+
+/* ---------- settings ---------- */
+const bind = (id, key, out, fmt, toUI = v => v, fromUI = v => v) => {
+  const el = $(id), o = $(out);
+  el.value = toUI(settings[key]); o.textContent = fmt(settings[key]);
+  el.oninput = () => { settings[key] = fromUI(+el.value); o.textContent = fmt(settings[key]); save(KEY.settings, settings); };
+};
+bind("#s_dwell", "dwellMs", "#o_dwell", v => (v / 1000).toFixed(1) + " s");
+// UI shows "sensitivity" (higher = easier); internally the threshold is the inverse.
+bind("#s_sens", "sensitivity", "#o_sens", v => Math.round((1 - (v - 0.25) / 0.65) * 100) + "%",
+  v => Math.round((1 - (v - 0.25) / 0.65) * 100), v => +(0.25 + (1 - v / 100) * 0.65).toFixed(3));
+bind("#s_back", "backMs", "#o_back", v => (v / 1000).toFixed(1) + " s");
+bind("#s_rate", "rate", "#o_rate", v => (+v).toFixed(2) + "×");
+const MODE_HELP = { dwell: "Keep looking at a tile until its ring fills.", blink: "Look at a tile, then close your eyes briefly." };
+function seg(id, key, after) {
+  const el = $(id);
+  const sync = () => { pressGroup(el, "v", settings[key]); after?.(); };
+  el.onclick = e => { const b = e.target.closest("button"); if (!b) return; settings[key] = b.dataset.v; save(KEY.settings, settings); sync(); };
+  sync();
+}
+seg("#s_mode", "mode", () => $("#modeHelp").textContent = MODE_HELP[settings.mode]);
+seg("#s_theme", "theme", applyTheme);
+$("#s_cam").checked = settings.showCam;
+$("#s_cam").onchange = e => { settings.showCam = e.target.checked; save(KEY.settings, settings); render(); };
+$("#testVoice").onclick = () => speak("This is how I will sound.");
+$("#resetPhrases").onclick = () => {
+  if (!confirm("Reset all phrases to the originals? Your changes to tiles will be lost.")) return;
+  boards = structuredClone(DEFAULT_BOARDS); save(KEY.boards, boards); current = "home"; render();
+};
+for (const b of document.querySelectorAll("[data-close]")) b.onclick = () => b.closest("dialog").close();
+
+/* ---------- header + keys ---------- */
+$("#backBtn").onclick = goBack;
+$("#setBtn").onclick = () => $("#settings").showModal();
+$("#calBtn").onclick = () => {
+  if (landmarker) return calibrate();
+  $("#start").hidden = false; $("#startErr").textContent = "Start the camera to calibrate.";
+};
+$("#editBtn").onclick = () => {
+  editMode = !editMode;
+  document.body.classList.toggle("editing", editMode);
+  $("#editBtn").classList.toggle("on", editMode);
+  $("#editBtn").querySelector(".txt").textContent = editMode ? "Done" : "Edit";
+  render();
+};
+$("#startBtn").onclick = startCamera;
+$("#demoBtn").onclick = () => { $("#start").hidden = true; tones([660], 0.1); startLoop(); };
+
+const ARROWS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+addEventListener("keydown", e => {
+  if (document.querySelector("dialog[open]") || calibrating || !$("#start").hidden) return;
+  if (ARROWS[e.key]) { e.preventDefault(); simDir = ARROWS[e.key]; }
+  else if (e.key === "Backspace" || e.key === "Escape") goBack();
+  else if (e.key === " " && settings.mode === "blink" && curDir && armed) { e.preventDefault(); select(curDir); }
+});
+addEventListener("keyup", e => { if (ARROWS[e.key] === simDir) simDir = null; });
+
+applyTheme();
+render();
+</script>
+</body>
+</html>

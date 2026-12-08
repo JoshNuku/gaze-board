@@ -1,0 +1,87 @@
+@import "tailwindcss";
+@import "@fontsource/atkinson-hyperlegible-next/400.css";
+@import "@fontsource/atkinson-hyperlegible-next/500.css";
+@import "@fontsource/atkinson-hyperlegible-next/600.css";
+@import "@fontsource/atkinson-hyperlegible-next/700.css";
+@import "@fontsource/atkinson-hyperlegible-next/800.css";
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+:root {
+  --canvas: #eef1f6;
+  --surface: #ffffff;
+  --surface-2: #f5f7fa;
+  --ink: #141a24;
+  --ink-2: #5a6476;
+  --line: #dce2eb;
+  --accent: #2563eb;
+  --accent-soft: #dce7fd;
+  --on-accent: #ffffff;
+  --yes: #15803d;
+  --yes-soft: #ddf3e5;
+  --no: #dc2626;
+  --no-soft: #fde5e5;
+  --alert: #c2620a;
+  --alert-soft: #fcebd6;
+}
+[data-theme="dark"] {
+  --canvas: #0d1117;
+  --surface: #171c25;
+  --surface-2: #1f2531;
+  --ink: #f1f4f9;
+  --ink-2: #9ba5b6;
+  --line: #2b3240;
+  --accent: #6b9bff;
+  --accent-soft: #1d2b4a;
+  --on-accent: #0d1117;
+  --yes: #4ade80;
+  --yes-soft: #12301f;
+  --no: #fb7185;
+  --no-soft: #3b1720;
+  --alert: #fbbf24;
+  --alert-soft: #3a2b0e;
+}
+
+@theme inline {
+  --font-sans: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-yes: var(--yes);
+  --color-yes-soft: var(--yes-soft);
+  --color-no: var(--no);
+  --color-no-soft: var(--no-soft);
+  --color-alert: var(--alert);
+  --color-alert-soft: var(--alert-soft);
+  --ease-spring: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-pop: pop 0.5s var(--ease-spring);
+  --animate-rise: rise 0.32s var(--ease-spring);
+  --animate-breathe: breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes pop { from { transform: scale(0.94); opacity: 0.2 } to { transform: none; opacity: 1 } }
+@keyframes rise { from { transform: translateY(24px); opacity: 0 } }
+@keyframes breathe { 50% { transform: scale(1.45); opacity: 0.08 } }
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    @apply bg-canvas text-ink font-sans antialiased overflow-hidden;
+    font-size: 17px;
+    line-height: 1.45;
+  }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  dialog::backdrop { background: rgb(10 14 22 / 0.45); backdrop-filter: blur(6px); }
+  input[type="range"] { accent-color: var(--accent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
